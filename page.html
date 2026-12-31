@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Magnitude — A journey through scale</title>
+  <meta name="theme-color" content="#04050c">
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: dark;
+      --edge: clamp(24px, 4.1vw, 88px);
+      --top: clamp(25px, 5.2vh, 64px);
+      --base: clamp(32px, 7.4vh, 96px);
+      --violet: #c2afff;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font: 16px Arial, "Helvetica Neue", sans-serif;
+      color: #fafaff;
+      background: #03040a;
+      touch-action: none;
+      overscroll-behavior: none;
+      user-select: none;
+    }
+    body, main, canvas, .shade { position: fixed; inset: 0; margin: 0; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .shade {
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 44%, rgba(1,1,10,.24) 100%),
+        linear-gradient(transparent 68%, rgba(2,3,11,.48));
+    }
+    .shade::after {
+      content: ""; position: absolute; inset: 0; opacity: var(--shade, 0);
+      background: linear-gradient(#02041688,transparent 21%, transparent 58%, #010414ce),
+        linear-gradient(to left, #01041480, transparent 22%);
+    }
+    header, .caption, .scroll, .ruler { position: absolute; pointer-events: none; }
+    header, .brand, .status, .meta, .width, .scroll { display: flex; align-items: center; }
+    header { top: max(var(--top), env(safe-area-inset-top)); left: var(--edge); right: var(--edge); justify-content: space-between; }
+    .brand { gap: 13px; font-weight: 600; letter-spacing: .235em; font-size: clamp(15px, 1.23vw, 21px); }
+    .brand svg { width: 2.25em; height: 2.25em; }
+    .status, .meta { font: 12px var(--mono); letter-spacing: .145em; text-transform: uppercase; }
+    .status { font-size: 11px; gap: 11px; color: #e2e1f0; }
+    .status::before, .marker::after {
+      content: ""; width: 6px; height: 6px; border-radius: 100%; background: #c7b6ff;
+      box-shadow: 0 0 10px #ab87ff, 0 0 20px #8359ff88;
+    }
+    .caption { bottom: max(var(--base), env(safe-area-inset-bottom)); left: var(--edge); text-shadow: 0 2px 18px #02040e80; }
+    .meta { gap: 14px; color: var(--violet); }
+    .meta i { width: 34px; height: 1px; background: #bca6fb99; }
+    .count { color: #f0edf9; letter-spacing: .06em; }
+    .count span { color: #a5a3b7; }
+    h1 { margin: .22em 0 .24em -.045em; font-size: clamp(46px, 5.1vw, 92px); line-height: 1.09; font-weight: 400; letter-spacing: -.047em; }
+    .width { gap: 11px; color: #d0cfdf; font-size: clamp(15px, 1.14vw, 20px); letter-spacing: .015em; }
+    .width svg { color: var(--violet); width: 1.38em; }
+    .scroll {
+      bottom: var(--base); left: 50%; transform: translateX(-50%); gap: 11px;
+      font-size: 14px; color: #d6d5e3; letter-spacing: .02em; white-space: nowrap;
+    }
+    .mouse { width: 15px; height: 23px; border: 1.4px solid #cfcedc; border-radius: 10px; }
+    .mouse::before {
+      display: block; content: ""; background: white; width: 2px; height: 5px;
+      border-radius: 4px; margin: 4px auto; animation: wheel 2.6s infinite;
+    }
+    @keyframes wheel { 0%,65%,100% {transform: translateY(0)} 35% {transform: translateY(6px)} }
+    .ruler {
+      right: var(--edge); top: 50%; height: min(51vh, 665px); width: 26px;
+      transform: translateY(-50%); text-align: center;
+    }
+    .ruler svg { position: absolute; width: 24px; color: #cccbdc; left: 1px; }
+    .ruler svg:first-child { bottom: calc(100% + 21px); }
+    .ruler svg:last-child { top: calc(100% + 21px); }
+    #ticks { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+    #ticks i { height: 1px; width: 5px; background: #aaa9c26b; }
+    #ticks .major { width: 15px; background: #d6d4e9bb; }
+    .marker { position: absolute; width: 100%; left: 0; top: 8.333%; height: 0; display: flex; align-items: center; justify-content: center; }
+    .marker::before { content: ""; position: absolute; right: 50%; width: 39px; height: 1px; background: #cbb9ff; }
+    .marker::after { width: 9px; height: 9px; z-index: 1; background: #f4ecff; box-shadow: 0 0 5px 2px #ba98ff,0 0 17px 5px #9655ff85; }
+    #power { position: absolute; white-space: nowrap; right: 62px; font: 15px var(--mono); color: #dfd4ff; }
+    #power sup { font-size: .74em; }
+    #error { margin: 42vh auto; width: min(90%, 34em); text-align: center; line-height: 1.6; }
+    [hidden] { display: none !important; }
+    @media (max-width: 760px), (max-height: 510px) {
+      :root { --edge: 22px; --top: 23px; --base: 33px; }
+      .status, .meta { font-size: 10px; }
+      .ruler { height: 44vh; right: 14px; }
+      .ruler svg { width: 20px; left: 3px; }
+      .marker::before { width: 25px; }
+      #power { font-size: 12px; right: 45px; }
+      .scroll { font-size: 12px; gap: 7px; }
+      .meta { gap: 10px; }
+      h1 { font-size: clamp(34px, 9.7vw, 54px); }
+    }
+    @media (max-width: 850px) and (min-height: 511px) {
+      .brand { font-size: 13px; gap: 8px; }
+      .status { letter-spacing: .085em; gap: 6px; font-size: 9px; }
+      .caption { bottom: max(11vh, 68px); }
+      .scroll { bottom: max(3vh, env(safe-area-inset-bottom)); }
+      .ruler { top: 44%; }
+      .mouse { height: 18px; width: 12px; }
+    }
+    @media (max-height: 510px) {
+      :root { --base: 20px; --top: 17px; }
+      h1 { font-size: 34px; }
+      .width { font-size: 13px; }
+      .ruler { height: 42vh; }
+      .ruler svg:first-child { bottom: calc(100% + 10px); }
+      .ruler svg:last-child { top: calc(100% + 10px); }
+      .scroll { left: 62%; }
+    }
+    @media (prefers-reduced-motion: reduce) { .mouse::before { animation: none; } }
+  </style>
+</head>
+<body>
+  <canvas aria-hidden="true"></canvas>
+  <main aria-label="Magnitude, a journey through scale">
+    <div class="shade"></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <circle cx="22" cy="22" r="14.6"/>
+          <ellipse cx="22" cy="22" rx="23" ry="6.6" transform="rotate(-36 22 22)"/>
+          <path d="M22 15Q22.5 21.5 29 22Q22.5 22.5 22 29Q21.5 22.5 15 22Q21.5 21.5 22 15" fill="currentColor" stroke="none"/>
+        </svg>MAGNITUDE
+      </div>
+      <div class="status">Live simulation</div>
+    </header>
+    <div class="caption" aria-live="polite" aria-atomic="true">
+      <div class="meta"><div class="count"><b id="index"></b><span id="total"></span></div><i></i><span id="domain"></span></div>
+      <h1></h1>
+      <div class="width">
+        <svg viewBox="0 0 26 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+          <path d="M1 2v12M25 2v12M4 8h18M8 4l-4 4 4 4M18 4l4 4-4 4"/>
+        </svg><span id="distance"></span>
+      </div>
+    </div>
+    <div class="scroll"><i class="mouse"></i><span id="hint">Scroll to zoom</span></div>
+    <div class="ruler" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25">
+        <path d="M12 1Q12 10 21 10Q12 10 12 19Q12 10 3 10Q12 10 12 1Z"/>
+        <path d="M19 15v7m-3.5-3.5h7M5 3v4M3 5h4"/>
+      </svg>
+      <div id="ticks"></div>
+      <div class="marker"><span id="power"></span></div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15">
+        <ellipse cx="12" cy="12" rx="10.7" ry="4"/>
+        <ellipse cx="12" cy="12" rx="10.7" ry="4" transform="rotate(60 12 12)"/>
+        <ellipse cx="12" cy="12" rx="10.7" ry="4" transform="rotate(120 12 12)"/>
+        <circle cx="12" cy="12" r="1" fill="currentColor"/>
+      </svg>
+    </div>
+  </main>
+  <p id="error" role="alert" hidden></p>
+  <noscript>Enable JavaScript to explore the simulation.</noscript>
+  <!-- Blue Marble: NASA Earth Observatory, via three-globe. Cloud map: Three.js planet examples. -->
+  <!-- LICENSE -->
+  <script type="importmap">/* IMPORTS */</script>
+  <script type="module">
+    import * as THREE from 'three';
+    const sources = /* IMAGES */;
+    /* SCRIPT */
+  </script>
+</body>
+</html>
